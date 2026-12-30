@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Date Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: #0d070a;
+            color: #f5ebe0;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            overflow: hidden;
+        }
+
+        #scene-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #000;
+            visibility: hidden;
+        }
+
+        /* Video bulunamadığında test ekranı */
+        #fallback-bg {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, #2d141d 0%, #0d070a 100%);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 1;
+        }
+
+        #fallback-bg p {
+            color: #d4a373;
+            margin-top: 10px;
+        }
+
+        /* Başlangıç Ekranı */
+        #start-screen {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, #2d141d 0%, #0d070a 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 30;
+            transition: opacity 0.6s ease;
+        }
+
+        .start-btn {
+            background: transparent;
+            color: #f5ebe0;
+            border: 2px solid #d4a373;
+            padding: 18px 52px;
+            font-size: 1.25rem;
+            letter-spacing: 3px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+        }
+
+        .start-btn:hover {
+            background: #d4a373;
+            color: #0d070a;
+            box-shadow: 0 0 25px rgba(212, 163, 115, 0.45);
+            transform: scale(1.04);
+        }
+
+        /* Üst Kontroller */
+        .top-bar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        .top-btn {
+            pointer-events: auto;
+            background: rgba(13, 7, 10, 0.6);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(212, 163, 115, 0.35);
+            color: #f5ebe0;
+            padding: 10px 18px;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: none;
+            transition: all 0.25s ease;
+        }
+
+        .top-btn:hover:not(:disabled) {
+            background: rgba(212, 163, 115, 0.25);
+        }
+
+        .top-btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+        /* Seçenekler Alanı */
+        #choices-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 50px 20px 45px;
+            background: linear-gradient(to top, rgba(13, 7, 10, 0.95) 20%, rgba(13, 7, 10, 0.65) 65%, transparent 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 15;
+            opacity: 0;
+            transform: translateY(25px);
+            pointer-events: none;
+            transition: all 0.45s ease;
+        }
+
+        #choices-overlay.active {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        #scene-message {
+            font-size: 1.25rem;
+            color: #f5ebe0;
+            margin-bottom: 20px;
+            text-align: center;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+            letter-spacing: 0.5px;
+            display: none;
+        }
+
+        .choices-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            width: 100%;
+            max-width: 620px;
+        }
+
+        .choice-btn {
+            background: rgba(25, 14, 19, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(212, 163, 115, 0.5);
+            color: #f5ebe0;
+            padding: 16px 24px;
+            border-radius: 14px;
+            font-size: 1.05rem;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            text-align: left;
+            line-height: 1.4;
+        }
+
+        .choice-btn:hover {
+            background: rgba(212, 163, 115, 0.25);
+            border-color: #d4a373;
+            transform: translateX(6px);
+        }
+
+        /* Tek "Devam" / "İlerle" / "Tekrar Dene" butonu olduğunda ortalanmış şık görünüm */
+        .choice-btn.continue-btn {
+            text-align: center;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            border-width: 1.5px;
+        }
+
+        .choice-btn.continue-btn:hover {
+            transform: translateY(-3px);
+        }
+
+        /* Kararma Geçişi */
+        #fade-overlay {
+            position: absolute;
+            inset: 0;
+            background: #000;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 25;
+            transition: opacity 0.35s ease;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="fallback-bg">
+        <h2 id="fallback-title">Video Bulunamadı</h2>
+        <p id="fallback-desc"></p>
+    </div>
+
+    <video id="scene-video" playsinline></video>
+    <div id="fade-overlay"></div>
+
+    <div class="top-bar">
+        <button class="top-btn" id="prev-btn" onclick="goBack()">← Önceki</button>
+        <button class="top-btn" id="mute-btn" onclick="toggleMute()">🔊 Ses Açık</button>
+    </div>
+
+    <div id="choices-overlay">
+        <div id="scene-message"></div>
+        <div class="choices-grid" id="choices-container"></div>
+    </div>
+
+    <div id="start-screen">
+        <button class="start-btn" onclick="startGame()">Date Başla</button>
+    </div>
+</div>
+
+<script>
+    const scenes = {
+        "1": {
+            video: "1.mp4",
+            choices: [
+                { text: "A) Evet, merhaba. Sen de Elif olmalısın.", nextScene: "a" },
+                { text: "B) Sonunda geldin, seni bekliyordum. 😄", nextScene: "b" },
+                { text: "C) Merhaba, çok güzel görünüyorsun.", nextScene: "c" }
+            ]
+        },
+        "a": {
+            video: "a.mp4",
+            choices: [
+                { text: "Devam →", nextScene: "2", isContinue: true }
+            ]
+        },
+        "b": {
+            video: "b.mp4",
+            choices: [
+                { text: "Devam →", nextScene: "2", isContinue: true }
+            ]
+        },
+        "c": {
+            video: "c.mp4",
+            choices: [
+                { text: "Devam →", nextScene: "2", isContinue: true }
+            ]
+        },
+        "2": {
+            video: "2.mp4",
+            choices: [
+                { text: "A) Ben de biraz heyecanlıyım.", nextScene: "d" },
+                { text: "B) Rahat ol, güzel vakit geçireceğiz.", nextScene: "e" },
+                { text: "C) Ben hiç heyecanlı değilim.", nextScene: "f" }
+            ]
+        },
+        "d": {
+            video: "d.mp4",
+            choices: [
+                { text: "Devam →", nextScene: "g", isContinue: true }
+            ]
+        },
+        "e": {
+            video: "e.mp4",
+            choices: [
+                { text: "Devam →", nextScene: "g", isContinue: true }
+            ]
+        },
+        "f": {
+            video: "f.mp4",
+            choices: [
+                { text: "Devam →", nextScene: "h", isContinue: true }
+            ]
+        },
+        "g": {
+            video: "g.mp4",
+            choices: [
+                { text: "A) Evet, oldu. Onu aldattım ve bu yüzden benden ayrıldı.", nextScene: "l" },
+                { text: "B) Evet, oldu ama doğru kişi değildi.", nextScene: "m" },
+                { text: "C) Açıkçası, bugüne kadar kaç kişiyle birlikte olduğumu saymadım.", nextScene: "o" }
+            ]
+        },
+        "h": {
+            video: "h.mp4",
+            message: "Elif masadan ayrıldı. Bir şeyler ters gitti...",
+            choices: [
+                { text: "↺ Tekrar Dene", nextScene: "2", isContinue: true }
+            ]
+        },
+        "l": {
+            video: "l.mp4",
+            choices: [
+                { text: "İlerle →", nextScene: "n", isContinue: true }
+            ]
+        },
+        "n": {
+            video: "n.mp4",
+            message: "Elif masadan ayrıldı. Bu cevap hiç hoşuna gitmedi...",
+            choices: [
+                { text: "↺ Tekrar Dene", nextScene: "g", isContinue: true }
+            ]
+        },
+        "m": {
+            video: "m.mp4",
+            choices: []
+        },
+        "o": {
+            video: "o.mp4",
+            choices: [
+                { text: "İlerle →", nextScene: "n", isContinue: true }
+            ]
+        }
+    };
+
+    const video = document.getElementById('scene-video');
+    const startScreen = document.getElementById('start-screen');
+    const choicesOverlay = document.getElementById('choices-overlay');
+    const sceneMessage = document.getElementById('scene-message');
+    const choicesContainer = document.getElementById('choices-container');
+    const fadeOverlay = document.getElementById('fade-overlay');
+    const fallbackBg = document.getElementById('fallback-bg');
+    const fallbackDesc = document.getElementById('fallback-desc');
+    const prevBtn = document.getElementById('prev-btn');
+    const muteBtn = document.getElementById('mute-btn');
+
+    let currentSceneKey = "1";
+    let sceneHistory = [];
+
+    function startGame() {
+        startScreen.style.opacity = '0';
+        setTimeout(() => {
+            startScreen.style.display = 'none';
+            prevBtn.style.display = 'block';
+            muteBtn.style.display = 'block';
+            sceneHistory = [];
+            loadScene('1', false);
+        }, 600);
+    }
+
+    function toggleMute() {
+        video.muted = !video.muted;
+        muteBtn.textContent = video.muted ? "🔇 Ses Kapalı" : "🔊 Ses Açık";
+    }
+
+    function goBack() {
+        if (sceneHistory.length === 0) return;
+        const previousKey = sceneHistory.pop();
+        loadScene(previousKey, false);
+    }
+
+    function updatePrevButton() {
+        prevBtn.disabled = sceneHistory.length === 0;
+    }
+
+    function loadScene(sceneKey, saveHistory = true) {
+        const scene = scenes[sceneKey];
+        if (!scene) return;
+
+        if (saveHistory && currentSceneKey !== sceneKey) {
+            sceneHistory.push(currentSceneKey);
+        }
+
+        currentSceneKey = sceneKey;
+        updatePrevButton();
+        fadeOverlay.style.opacity = '1';
+        choicesOverlay.classList.remove('active');
+
+        setTimeout(() => {
+            fallbackBg.style.display = 'none';
+            video.style.display = 'block';
+            // Android WebView'in video yüklenirken gösterdiği gri oynatma
+            // simgesini gizlemek için video, gerçekten oynayana kadar saklanır.
+            video.pause();
+            video.style.visibility = 'hidden';
+            video.src = scene.video;
+            video.load();
+
+            const playPromise = video.play();
+            if (playPromise !== undefined) {
+                playPromise.catch(() => {
+                    showFallback(scene);
+                });
+            }
+
+            fadeOverlay.style.opacity = '0';
+        }, 350);
+    }
+
+    function showFallback(scene) {
+        video.style.display = 'none';
+        fallbackBg.style.display = 'flex';
+        fallbackDesc.textContent = `"${scene.video}" dosyası aynı klasörde bulunamadı.`;
+        showChoices(scene);
+    }
+
+    function showChoices(scene) {
+        choicesContainer.innerHTML = "";
+
+        if (scene.message) {
+            sceneMessage.textContent = scene.message;
+            sceneMessage.style.display = 'block';
+        } else {
+            sceneMessage.textContent = "";
+            sceneMessage.style.display = 'none';
+        }
+
+        if (!scene.choices || scene.choices.length === 0) return;
+
+        scene.choices.forEach(choice => {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn' + (choice.isContinue ? ' continue-btn' : '');
+            btn.textContent = choice.text;
+            btn.onclick = () => loadScene(choice.nextScene);
+            choicesContainer.appendChild(btn);
+        });
+
+        choicesOverlay.classList.add('active');
+    }
+
+    // Video ilk kareyi oynatmaya başladığında görünür hale getir.
+    video.addEventListener('playing', () => {
+        video.style.visibility = 'visible';
+    });
+
+    video.addEventListener('ended', () => {
+        showChoices(scenes[currentSceneKey]);
+    });
+
+    video.addEventListener('error', () => {
+        if (startScreen.style.display === 'none') {
+            showFallback(scenes[currentSceneKey]);
+        }
+    });
+</script>
+</body>
+</html>
