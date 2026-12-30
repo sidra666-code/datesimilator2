@@ -384,27 +384,24 @@
         choicesOverlay.classList.remove('active');
 
         setTimeout(() => {
-            fallbackBg.style.display = 'none';
-            video.style.display = 'block';
-            // Android WebView'in video yüklenirken gösterdiği gri oynatma
-            // simgesini gizlemek için video, gerçekten oynayana kadar saklanır.
             video.pause();
             video.style.visibility = 'hidden';
+            fallbackBg.style.display = 'none';
+            video.style.display = 'block';
             video.src = scene.video;
             video.load();
 
-            const playPromise = video.play();
-            if (playPromise !== undefined) {
-                playPromise.catch(() => {
-                    showFallback(scene);
-                });
-            }
+            video.play().catch(() => {
+                showFallback(scene);
+            });
 
             fadeOverlay.style.opacity = '0';
         }, 350);
     }
 
     function showFallback(scene) {
+        video.pause();
+        video.style.visibility = 'hidden';
         video.style.display = 'none';
         fallbackBg.style.display = 'flex';
         fallbackDesc.textContent = `"${scene.video}" dosyası aynı klasörde bulunamadı.`;
@@ -435,7 +432,6 @@
         choicesOverlay.classList.add('active');
     }
 
-    // Video ilk kareyi oynatmaya başladığında görünür hale getir.
     video.addEventListener('playing', () => {
         video.style.visibility = 'visible';
     });
